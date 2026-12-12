@@ -2,6 +2,12 @@
 
 **CyberTrap** is a Python-based cybersecurity project that uses the Cowrie SSH honeypot to capture simulated attacker activity, analyse suspicious behaviour, generate security alerts, and display findings through a Flask-based SOC dashboard.
 
+## System Architecture
+
+The complete system architecture, component descriptions and data flow are documented here:
+
+[View TrapSense Architecture](docs/architecture.md)
+
 The project demonstrates practical concepts used in Security Operations Centres (SOCs), including log analysis, threat detection, attacker behaviour profiling, and MITRE ATT&CK mapping.
 
 ## Project Objectives
