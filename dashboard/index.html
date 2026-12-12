@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CyberTrap | Security Operations Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220; --panel: #111c2e; --panel2: #16243a;
+      --line: #26364d; --text: #e6edf7; --muted: #91a2b9;
+      --cyan: #38bdf8; --green: #34d399; --red: #fb7185;
+      --amber: #fbbf24; --sidebar: #0a1424;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; width: 248px; padding: 24px 16px;
+      background: var(--sidebar); border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; z-index: 5;
+    }
+    .brand { display:flex; align-items:center; gap:12px; padding: 4px 10px 28px; }
+    .brand-mark { width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+      color:#061321; background:linear-gradient(135deg,#38bdf8,#34d399); font-weight:900; font-size:20px; }
+    .brand strong { display:block; letter-spacing:.5px; font-size:17px; }
+    .brand small { color:var(--muted); font-size:11px; letter-spacing:1.3px; }
+    .nav-label { color:#64748b; font-size:10px; font-weight:700; letter-spacing:1.6px;
+      padding: 10px 12px; text-transform:uppercase; }
+    .nav-link { display:flex; align-items:center; gap:12px; padding:12px 13px; margin:3px 0;
+      color:#a9b8ca; text-decoration:none; border:1px solid transparent; border-radius:10px;
+      font-size:13px; transition:background .18s,color .18s,border .18s; }
+    .nav-link:hover { background:#14243a; color:#fff; }
+    .nav-link.active { background:#102a40; border-color:#17435d; color:var(--cyan); }
+    .nav-icon { width:20px; text-align:center; font-size:16px; }
+    .sidebar-bottom { margin-top:auto; border-top:1px solid var(--line); padding:18px 10px 0;
+      color:var(--muted); font-size:11px; line-height:1.7; }
+    .status-dot { display:inline-block; width:7px; height:7px; border-radius:50%;
+      background:var(--green); margin-right:7px; box-shadow:0 0 10px #34d39980; }
+    main { margin-left:248px; padding:30px 34px 50px; max-width:1600px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:26px; }
+    h1 { font-size:25px; margin:0 0 6px; letter-spacing:-.5px; }
+    .subtitle { color:var(--muted); font-size:13px; }
+    .top-actions { display:flex; gap:9px; flex-wrap:wrap; }
+    .btn { border:1px solid var(--line); background:var(--panel2); color:var(--text);
+      border-radius:9px; padding:9px 13px; cursor:pointer; font-size:12px; text-decoration:none; }
+    .btn:hover { border-color:var(--cyan); color:var(--cyan); }
+    .section { margin: 0 0 30px; scroll-margin-top:22px; }
+    .section-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin-bottom:14px; }
+    h2 { font-size:16px; margin:0; }
+    .section-note { color:var(--muted); font-size:11px; margin-top:5px; }
+    .stats-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .stat-card,.panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; }
+    .stat-card { padding:18px 19px; min-height:112px; }
+    .stat-label { color:var(--muted); font-size:12px; }
+    .stat-value { font-size:28px; font-weight:750; margin-top:10px; letter-spacing:-.5px; }
+    .stat-value.cyan { color:var(--cyan); } .stat-value.green { color:var(--green); }
+    .stat-value.red { color:var(--red); } .stat-value.amber { color:var(--amber); }
+    .two-col { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); gap:15px; }
+    .panel { padding:18px; min-width:0; }
+    .panel-title { font-size:13px; font-weight:700; margin-bottom:15px; }
+    .chart-wrap { height:245px; position:relative; }
+    .table-wrap { width:100%; overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; white-space:nowrap; }
+    th { color:#8295ad; font-weight:600; text-align:left; padding:11px 10px;
+      border-bottom:1px solid var(--line); font-size:10px; text-transform:uppercase; letter-spacing:.7px; }
+    td { padding:12px 10px; border-bottom:1px solid #1e2c40; color:#cbd7e6; }
+    tbody tr:hover { background:#142238; }
+    .pill { display:inline-block; border-radius:20px; padding:4px 8px; font-size:10px;
+      background:#1d2b40; color:#b8c8dc; }
+    .pill.success { background:#12352f; color:#6ee7b7; }
+    .pill.failed { background:#3a202c; color:#fda4af; }
+    .pill.command { background:#172f49; color:#7dd3fc; }
+    .view-btn { border:1px solid #28506a; color:var(--cyan); background:#10263a;
+      border-radius:7px; padding:6px 9px; cursor:pointer; font-size:11px; }
+    .view-btn:hover { background:#173a54; }
+    .detail-panel { margin-top:14px; display:none; }
+    .detail-panel.open { display:block; }
+    .detail-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:12px 0 18px; }
+    .detail-item { background:#0c1727; padding:11px; border-radius:9px; border:1px solid var(--line); min-width:0; }
+    .detail-item small { color:var(--muted); display:block; font-size:10px; margin-bottom:6px; }
+    .detail-item strong { font-size:12px; overflow-wrap:anywhere; }
+    .empty,.loading,.error { color:var(--muted); padding:18px 10px; text-align:center; font-size:12px; }
+    .error { color:var(--red); }
+    .report-card { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+    .report-card p { color:var(--muted); font-size:12px; margin:7px 0 0; }
+    footer { color:#64748b; font-size:10px; text-align:center; padding:15px 0 0; }
+    @media (max-width:1100px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:760px) {
+      .sidebar { position:static; width:auto; padding:12px; border-right:0; border-bottom:1px solid var(--line); }
+      .brand { padding:4px 8px 12px; }
+      .nav-label,.sidebar-bottom { display:none; }
+      nav { display:flex; overflow-x:auto; gap:4px; }
+      .nav-link { flex:0 0 auto; padding:9px 10px; }
+      main { margin-left:0; padding:22px 14px 35px; }
+      .two-col { grid-template-columns:1fr; }
+      .detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width:430px) { .stats-grid { grid-template-columns:1fr 1fr; gap:8px; }
+      .stat-card { padding:13px; } .stat-value { font-size:23px; }
+      .topbar { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">C</div>
+      <div><strong>CYBERTRAP</strong><small>THREAT MONITOR</small></div>
+    </div>
+    <div class="nav-label">Workspace</div>
+      <a class="nav-link active" href="#dashboard"><span class="nav-icon">▦</span>Dashboard</a>
+      <a class="nav-link" href="#events"><span class="nav-icon">◷</span>Security Events</a>
+      <a class="nav-link" href="#alerts"><span class="nav-icon">!</span>Security Alerts</a>
+      <a class="nav-link" href="#profiles"><span class="nav-icon">◎</span>Attacker Profiles</a>
+      <a class="nav-link" href="#mitre"><span class="nav-icon">⌘</span>MITRE ATT&amp;CK</a>
+      <a class="nav-link" href="#reports"><span class="nav-icon">⇩</span>Reports</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div><span class="status-dot"></span>Local monitoring environment</div>
+      <div>CyberTrap project dashboard</div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <h1>Security Operations Center</h1>
+        <div class="subtitle">Honeypot activity, attacker behaviour and event intelligence</div>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="refreshBtn">↻ Refresh data</button>
+        <span class="btn" id="lastUpdated">Waiting for data</span>
+      </div>
+    </header>
+
+    <section class="section" id="dashboard">
+      <div class="section-heading"><div><h2>Security overview</h2><div class="section-note">Summary calculated from the CyberTrap SQLite database</div></div></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Total Events</div><div class="stat-value cyan" id="totalEvents">—</div></div>
+        <div class="stat-card"><div class="stat-label">Successful Logins</div><div class="stat-value green" id="successLogins">—</div></div>
+        <div class="stat-card"><div class="stat-label">Failed Logins</div><div class="stat-value red" id="failedLogins">—</div></div>
+        <div class="stat-card"><div class="stat-label">Commands Captured</div><div class="stat-value amber" id="commands">—</div></div>
+      </div>
+      <div class="two-col" style="margin-top:15px">
+        <div class="panel">
+          <div class="panel-title">Event distribution</div>
+          <div class="chart-wrap"><canvas id="eventChart" aria-label="Event distribution chart"></canvas></div>
+          <div id="chartFallback" class="empty" style="display:none">Chart library unavailable. The event tables and statistics still work.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">How to read this dashboard</div>
+          <p class="subtitle" style="line-height:1.8;margin:0">
+            Cowrie captures SSH activity in the isolated lab. The collector selects useful events,
+            SQLite stores them, and this Flask dashboard presents event summaries and session-level
+            behaviour. A captured command is an observation, not proof that the source is malicious.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="events">
+      <div class="section-heading"><div><h2>Recent security events</h2><div class="section-note">Latest 100 records available in the database</div></div></div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table><thead><tr><th>Time</th><th>Event</th><th>Source IP</th><th>Username</th><th>Command</th><th>Session</th></tr></thead>
+            <tbody id="eventTable"><tr><td colspan="6" class="loading">Loading events…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+   <section class="section" id="alerts">
+  <div class="section-heading">
+    <div>
+      <h2>Security Alerts</h2>
+      <div class="section-note">
+        Automatically detected suspicious activity from the CyberTrap alert engine.
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Alert Type</th>
+            <th>Severity</th>
+            <th>Source IP</th>
+            <th>Description</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="alertTable">
+          <tr><td colspan="6" class="loading">Loading alerts…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+    <section class="section" id="profiles">
+      <div class="section-heading"><div><h2>Attacker behaviour profiles</h2><div class="section-note">Profiles are grouped by Cowrie session ID; one session does not necessarily mean one unique person.</div></div></div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table><thead><tr><th>Session ID</th><th>Source IP</th><th>Username</th><th>Successful</th><th>Failed</th><th>Commands</th><th>Behaviour categories</th><th>Investigation</th></tr></thead>
+            <tbody id="profileTable"><tr><td colspan="8" class="loading">Loading profiles…</td></tr></tbody>
+          </table>
+        </div>
+        <div id="profileDetail" class="panel detail-panel">
+          <div class="section-heading"><div><h2 id="detailTitle">Session investigation</h2><div class="section-note">Recorded activity associated with this session</div></div><button class="btn" id="closeDetail">Close</button></div>
+          <div class="detail-grid" id="detailSummary"></div>
+          <div class="panel-title">Observed commands and behaviour</div>
+          <div class="table-wrap"><table><thead><tr><th>Timestamp</th><th>Command</th><th>Behaviour category</th></tr></thead><tbody id="detailCommands"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="mitre">
+      <div class="section-heading"><div><h2>MITRE ATT&amp;CK mapping</h2><div class="section-note">Basic technique mapping based on commands observed in the lab.</div></div></div>
+      <div class="panel"><div class="table-wrap">
+        <table><thead><tr><th>Timestamp</th><th>Technique</th><th>Name</th><th>Command</th><th>Source IP</th><th>Session</th></tr></thead>
+        <tbody id="mitreTable"><tr><td colspan="6" class="loading">Loading mappings…</td></tr></tbody></table>
+      </div></div>
+    </section>
+
+    <section class="section" id="reports">
+      <div class="section-heading"><div><h2>Reports &amp; exports</h2><div class="section-note">Export the sanitized event records currently stored in SQLite.</div></div></div>
+      <div class="panel report-card">
+        <div><strong>CyberTrap security events (CSV)</strong><p>Includes event type, timestamp, session, source IP, username and command. Passwords are not stored in this table.</p></div>
+        <a class="btn" href="/api/export/csv">Download CSV report ↓</a>
+      </div>
+    </section>
+    <footer>CyberTrap • Local lab dashboard • Flask + SQLite + Chart.js</footer>
+  </main>
+
+  <script>
+    let chartInstance = null;
+    let cachedProfiles = [];
+
+    const byId = (id) => document.getElementById(id);
+    const safeText = (value) => value === null || value === undefined || value === "" ? "—" : String(value);
+    const shortSession = (value) => {
+      const text = safeText(value);
+      return text.length > 14 ? text.slice(0, 14) + "…" : text;
+    };
+    function makeCell(row, value) {
+      const cell = document.createElement("td");
+      cell.textContent = safeText(value);
+      row.appendChild(cell);
+      return cell;
+    }
+    function setMessage(tbody, columns, message, className="empty") {
+      tbody.replaceChildren();
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = columns; cell.className = className; cell.textContent = message;
+      row.appendChild(cell); tbody.appendChild(row);
+    }
+    function eventPill(eventType) {
+      const pill = document.createElement("span");
+      const value = safeText(eventType);
+      pill.className = "pill " + (value.includes("success") ? "success" : value.includes("failed") ? "failed" : value.includes("command") ? "command" : "");
+      pill.textContent = value.replace("cowrie.", "");
+      return pill;
+    }
+    async function getJSON(url) {
+      const response = await fetch(url, {cache:"no-store"});
+      if (!response.ok) throw new Error("Request failed (" + response.status + ") for " + url);
+      return response.json();
+    }
+    async function loadStats() {
+      const data = await getJSON("/api/stats");
+      byId("totalEvents").textContent = safeText(data.total_events);
+      byId("successLogins").textContent = safeText(data.successful_logins);
+      byId("failedLogins").textContent = safeText(data.failed_logins);
+      byId("commands").textContent = safeText(data.commands);
+      const counts = data.event_counts || {};
+      const labels = Object.keys(counts);
+      const values = Object.values(counts);
+      if (typeof Chart === "undefined") {
+        byId("chartFallback").style.display = "block";
+        return;
+      }
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(byId("eventChart"), {
+        type:"doughnut",
+        data:{labels:labels.length ? labels.map(x => x.replace("cowrie.","")) : ["No events"],
+          datasets:[{data:labels.length ? values : [1], borderWidth:2, borderColor:"#111c2e"}]},
+        options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{position:"bottom", labels:{color:"#b8c8dc", padding:16, boxWidth:10}}}}
+      });
+    }
+    async function loadEvents() {
+      const events = await getJSON("/api/events");
+      const tbody = byId("eventTable");
+      if (!events.length) return setMessage(tbody, 6, "No events found. Generate a test session in your isolated Cowrie lab.");
+      tbody.replaceChildren();
+      events.forEach(event => {
+        const row = document.createElement("tr");
+        makeCell(row, event.timestamp);
+        const typeCell = document.createElement("td"); typeCell.appendChild(eventPill(event.event_type)); row.appendChild(typeCell);
+        makeCell(row, event.source_ip); makeCell(row, event.username);
+        makeCell(row, event.command);
+        makeCell(row, shortSession(event.session));
+        tbody.appendChild(row);
+      });
+    }
+    async function loadAlerts() {
+    const alerts = await getJSON("/api/alerts");
+    const tbody = byId("alertTable");
+
+    if (!alerts.length) {
+        return setMessage(tbody, 6, "No security alerts detected yet.");
+    }
+
+    tbody.replaceChildren();
+
+    alerts.forEach(alert => {
+        const row = document.createElement("tr");
+
+        makeCell(row, alert.timestamp);
+        makeCell(row, alert.alert_type);
+
+        const severityCell = document.createElement("td");
+        const badge = document.createElement("span");
+
+        badge.textContent = alert.severity;
+        badge.style.cssText =
+            "font-weight:700;padding:5px 9px;border-radius:6px;" +
+            "background:" +
+            (alert.severity === "HIGH" ? "#51252b" :
+             alert.severity === "MEDIUM" ? "#514020" : "#183d4b") +
+            ";color:" +
+            (alert.severity === "HIGH" ? "#ff8585" :
+             alert.severity === "MEDIUM" ? "#ffd477" : "#75d9f5");
+
+        severityCell.appendChild(badge);
+        row.appendChild(severityCell);
+
+        makeCell(row, alert.source_ip);
+        makeCell(row, alert.description);
+        makeCell(row, alert.status);
+
+        tbody.appendChild(row);
+    });
+}
+
+    async function loadProfiles() {
+      cachedProfiles = await getJSON("/api/profiles");
+      const tbody = byId("profileTable");
+      if (!cachedProfiles.length) return setMessage(tbody, 8, "No session profiles yet. Generate Cowrie login or command events first.");
+      tbody.replaceChildren();
+      cachedProfiles.forEach(profile => {
+        const row = document.createElement("tr");
+        makeCell(row, shortSession(profile.session));
+        makeCell(row, profile.source_ip);
+        makeCell(row, profile.username);
+        makeCell(row, profile.successful_logins);
+        makeCell(row, profile.failed_logins);
+        makeCell(row, profile.command_count);
+        makeCell(row, (profile.behaviour_categories || []).join(", ") || "No commands recorded");
+        const actionCell = document.createElement("td");
+        const button = document.createElement("button");
+        button.className = "view-btn"; button.textContent = "View details";
+        button.addEventListener("click", () => showProfile(profile.session));
+        actionCell.appendChild(button); row.appendChild(actionCell); tbody.appendChild(row);
+      });
+    }
+    function addDetail(label, value) {
+      const item = document.createElement("div"); item.className = "detail-item";
+      const small = document.createElement("small"); small.textContent = label;
+      const strong = document.createElement("strong"); strong.textContent = safeText(value);
+      item.append(small, strong); return item;
+    }
+    function showProfile(sessionId) {
+      const profile = cachedProfiles.find(item => item.session === sessionId);
+      if (!profile) return;
+      byId("detailTitle").textContent = "Session: " + sessionId;
+      const summary = byId("detailSummary"); summary.replaceChildren();
+      [
+        ["Source IP", profile.source_ip], ["Username", profile.username],
+        ["Successful logins", profile.successful_logins], ["Failed logins", profile.failed_logins],
+        ["First seen", profile.first_seen], ["Last seen", profile.last_seen],
+        ["Commands captured", profile.command_count], ["Behaviour categories", (profile.behaviour_categories || []).join(", ") || "None"]
+      ].forEach(([label,value]) => summary.appendChild(addDetail(label,value)));
+      const tbody = byId("detailCommands"); tbody.replaceChildren();
+      if (!profile.commands || !profile.commands.length) {
+        setMessage(tbody, 3, "No commands were recorded in this session. It may contain only authentication events.");
+      } else {
+        profile.commands.forEach(item => {
+          const row = document.createElement("tr");
+          makeCell(row, item.timestamp); makeCell(row, item.command); makeCell(row, item.category);
+          tbody.appendChild(row);
+        });
+      }
+      byId("profileDetail").classList.add("open");
+      byId("profileDetail").scrollIntoView({behavior:"smooth", block:"nearest"});
+    }
+    async function loadMitre() {
+      const records = await getJSON("/api/mitre");
+      const tbody = byId("mitreTable");
+      if (!records.length) return setMessage(tbody, 6, "No commands currently match the project's MITRE mapping list.");
+      tbody.replaceChildren();
+      records.forEach(item => {
+        const row = document.createElement("tr");
+        makeCell(row,item.timestamp); makeCell(row,item.technique_id); makeCell(row,item.technique_name);
+        makeCell(row,item.command); makeCell(row,item.source_ip); makeCell(row,shortSession(item.session));
+        tbody.appendChild(row);
+      });
+    }
+    async function refreshAll() {
+      byId("lastUpdated").textContent = "Refreshing…";
+      try {
+        const results = await Promise.allSettled([
+    loadStats(),
+    loadEvents(),
+    loadAlerts(),
+    loadProfiles(),
+    loadMitre()
+]);       
+        const failed = results.find(result => result.status === "rejected");
+        if (failed) throw failed.reason;
+        byId("lastUpdated").textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch (error) {
+        byId("lastUpdated").textContent = "Refresh error";
+        console.error(error);
+        const row = document.createElement("div");
+        row.className = "error";
+        row.textContent = "Could not load dashboard data: " + error.message + ". Check that Flask is running and the database exists.";
+        const old = document.querySelector(".global-error");
+        if (old) old.remove();
+        row.classList.add("global-error");
+        document.querySelector("main").prepend(row);
+      }
+    }
+    byId("refreshBtn").addEventListener("click", refreshAll);
+    byId("closeDetail").addEventListener("click", () => byId("profileDetail").classList.remove("open"));
+    document.querySelectorAll(".nav-link").forEach(link => {
+      link.addEventListener("click", () => {
+        document.querySelectorAll(".nav-link").forEach(item => item.classList.remove("active"));
+        link.classList.add("active");
+      });
+    });
+    refreshAll();
+    setInterval(refreshAll, 30000);
+  </script>
+</body>
+</html>

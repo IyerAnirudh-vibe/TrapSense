@@ -1,0 +1,45 @@
+
+# Python virtual environments
+venv/
+cowrie-env/
+.env/
+__pycache__/
+*.py[cod]
+
+# Sensitive configuration
+.env
+.env.*
+*.pem
+*.key
+credentials.txt
+userdb.txt
+
+# Raw honeypot logs and test data
+logs/*.json
+*.log
+var/log/
+cowrie.json
+
+# Local database
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+# Python and test cache
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary and backup files
+*.tmp
+*.bak
+*~
+
+# Exclude Day 5 test script
+day5_test.py
